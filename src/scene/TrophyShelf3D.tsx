@@ -418,12 +418,12 @@ function SingleTrophy({
           </group>
         )}
 
-        {/* Small floating label above trophy in shelf zoom view */}
+        {/* Small floating hover label above trophy in shelf zoom view */}
         <RoomTag
           position={[0, 0.72, 0.06]}
           label={item.shortLabel}
-          active={hovered || isSelected}
-          visible={isShelfView && (hovered || isSelected)}
+          active={hovered}
+          visible={isShelfView && hovered && !isSelected}
           onClick={onClick}
         />
       </group>

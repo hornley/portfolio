@@ -15,9 +15,17 @@ interface CameraPreset {
   fov: number;
 }
 
+const TROPHY_WORLD_X: Record<AchievementItem['id'], number> = {
+  'hack-it-up': -1.43,
+  codekada: -0.48,
+  'acm-comp': 0.44,
+};
+
 function getPreset(
   view: CameraView,
   selectedAchievementId: AchievementItem['id'] | null,
+  viewportWidth: number,
+  viewportHeight: number,
 ): CameraPreset {
   switch (view) {
     case 'projects':
@@ -28,15 +36,38 @@ function getPreset(
       };
     case 'achievements':
       if (selectedAchievementId) {
+        // Center the clicked trophy in the open left space beside the right-side Polaroid modal.
+        const trophyX = TROPHY_WORLD_X[selectedAchievementId];
+        const trophyZ = -2.68;
+        const camZ = -0.35;
+        const fov = 38;
+        const dist = camZ - trophyZ;
+        const aspect = viewportHeight > 0 ? viewportWidth / viewportHeight : 16 / 9;
+        const halfH = dist * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+        const halfW = halfH * aspect;
+
+        let targetNdcX = 0;
+        if (viewportWidth > 820) {
+          const modalWidth =
+            viewportWidth <= 1024
+              ? Math.min(500, viewportWidth * 0.6)
+              : Math.min(560, viewportWidth * 0.5);
+          const rightPadding = 28;
+          const openLeftWidth = Math.max(0, viewportWidth - modalWidth - rightPadding);
+          const leftCenterFrac = (openLeftWidth * 0.5) / viewportWidth;
+          targetNdcX = leftCenterFrac * 2 - 1;
+        }
+
+        const camX = trophyX - targetNdcX * halfW;
         return {
-          position: [0.35, 2.75, -0.12],
-          target: [0.42, 2.58, -2.72],
-          fov: 40,
+          position: [camX, 2.74, camZ],
+          target: [camX, 2.63, trophyZ],
+          fov,
         };
       }
       return {
-        position: [-0.95, 2.76, 0.32],
-        target: [-1.02, 2.58, -2.72],
+        position: [-0.95, 2.76, 0.65],
+        target: [-0.95, 2.56, -2.72],
         fov: 42,
       };
     case 'about':
@@ -62,18 +93,18 @@ function getPreset(
 }
 
 export function CameraRig({ view, selectedAchievementId }: CameraRigProps) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const currentLookAt = useRef(new THREE.Vector3(0.32, 1.32, -0.35));
   const desiredPos = useRef(new THREE.Vector3());
   const desiredTarget = useRef(new THREE.Vector3());
 
   useFrame(({ pointer }, delta) => {
     const dt = Math.min(delta, 0.05);
-    const preset = getPreset(view, selectedAchievementId);
+    const preset = getPreset(view, selectedAchievementId, size.width, size.height);
 
     // Subtle responsive parallax in overview; keep book rock-steady while reading
-    const px = view === 'home' ? pointer.x * 0.28 : view === 'projects' ? 0 : pointer.x * 0.04;
-    const py = view === 'home' ? pointer.y * 0.16 : view === 'projects' ? 0 : pointer.y * 0.03;
+    const px = view === 'home' ? pointer.x * 0.28 : view === 'projects' ? 0 : pointer.x * 0.03;
+    const py = view === 'home' ? pointer.y * 0.16 : view === 'projects' ? 0 : pointer.y * 0.02;
 
     desiredPos.current.set(
       preset.position[0] + px,

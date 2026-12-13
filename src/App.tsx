@@ -34,6 +34,7 @@ export function App() {
   >(null);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioVolume, setAudioVolume] = useState(() => lofiAudio.getVolume());
   const [webglAvailable] = useState(() => detectWebGL());
   const [mode2D, setMode2D] = useState(() => !detectWebGL() || window.innerWidth < 768);
 
@@ -288,24 +289,43 @@ export function App() {
         />
       )}
 
-      {/* Subtle bottom-right ambient lo-fi audio toggle */}
-      <button
-        type="button"
-        className={`audio-toggle ${audioPlaying ? 'audio-toggle--playing' : ''}`}
-        onClick={handleToggleAudio}
-        aria-pressed={audioPlaying}
-        aria-label={audioPlaying ? 'Mute ambient lo-fi music' : 'Play ambient lo-fi music'}
-      >
-        {audioPlaying ? <Volume2 size={16} /> : <VolumeX size={16} />}
-        <span>{audioPlaying ? 'Lo-Fi On' : 'Lo-Fi Off'}</span>
+      {/* Subtle bottom-right ambient lo-fi audio toggle + volume slider */}
+      <div className={`audio-control ${audioPlaying ? 'audio-control--playing' : ''}`}>
+        <button
+          type="button"
+          className={`audio-toggle ${audioPlaying ? 'audio-toggle--playing' : ''}`}
+          onClick={handleToggleAudio}
+          aria-pressed={audioPlaying}
+          aria-label={audioPlaying ? 'Mute ambient lo-fi music' : 'Play ambient lo-fi music'}
+        >
+          {audioPlaying ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          <span>{audioPlaying ? 'Lo-Fi On' : 'Lo-Fi Off'}</span>
+          {audioPlaying && (
+            <span className="audio-eq" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+        </button>
+
         {audioPlaying && (
-          <span className="audio-eq" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
+          <input
+            type="range"
+            min={0.05}
+            max={1}
+            step={0.05}
+            value={audioVolume}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setAudioVolume(v);
+              lofiAudio.setVolume(v);
+            }}
+            className="audio-volume-slider"
+            aria-label="Lo-fi music volume"
+          />
         )}
-      </button>
+      </div>
 
       {/* Shared Polaroid / Project Preview Lightbox */}
       <PhotoLightbox
