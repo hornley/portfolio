@@ -206,11 +206,13 @@ export function App() {
       <TopNav
         view={view}
         mode2D={mode2D}
+        audioPlaying={audioPlaying}
         onNavigate={handleNavigate}
         onToggleMode2D={() => {
           if (!webglAvailable) return;
           setMode2D((v) => !v);
         }}
+        onToggleAudio={handleToggleAudio}
       />
 
       {!mode2D && webglAvailable ? (

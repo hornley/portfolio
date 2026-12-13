@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -29,26 +29,59 @@ export function CorkboardOverlay({
 }: CorkboardOverlayProps) {
   const [activePin, setActivePin] = useState<SkillPin>(SKILL_PINS[0]);
   const [showPillars, setShowPillars] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'blocked'>('idle');
+  const stageRef = useRef<HTMLDivElement>(null);
 
-  if (view !== 'about' && view !== 'contact') return null;
+  const isVisible = view === 'about' || view === 'contact';
+
+  useEffect(() => {
+    if (isVisible) {
+      stageRef.current?.focus();
+    }
+  }, [isVisible]);
+
+  if (!isVisible) return null;
 
   const isContactFocus = view === 'contact';
 
   const handleCopyEmail = async () => {
     try {
       await navigator.clipboard.writeText(PROFILE.email);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
+      setCopyStatus('copied');
+      window.setTimeout(() => setCopyStatus('idle'), 2200);
+      return;
     } catch {
-      window.location.href = `mailto:${PROFILE.email}`;
+      // Fallback for contexts where Clipboard API writeText is restricted
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = PROFILE.email;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        if (ok) {
+          setCopyStatus('copied');
+          window.setTimeout(() => setCopyStatus('idle'), 2200);
+          return;
+        }
+      } catch {
+        // fall through to blocked status
+      }
+      setCopyStatus('blocked');
+      window.setTimeout(() => setCopyStatus('idle'), 2600);
     }
   };
 
   return (
     <div
+      ref={stageRef}
+      tabIndex={-1}
       className={`corkboard-stage ${isContactFocus ? 'corkboard-stage--contact' : ''}`}
       role="dialog"
+      aria-modal="true"
       aria-label="About and Contact Corkboard"
     >
       <div
@@ -60,8 +93,17 @@ export function CorkboardOverlay({
             className={`cork-note cork-note--about ${
               isContactFocus ? 'cork-note--receded' : ''
             }`}
+            role={isContactFocus ? 'button' : undefined}
+            tabIndex={isContactFocus ? 0 : undefined}
+            aria-label={isContactFocus ? 'Zoom out to full About corkboard' : undefined}
             onClick={() => {
               if (isContactFocus) onFocusAbout();
+            }}
+            onKeyDown={(e) => {
+              if (isContactFocus && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                onFocusAbout();
+              }
             }}
           >
             <span className="pushpin pushpin--red" aria-hidden="true" />
@@ -240,12 +282,18 @@ export function CorkboardOverlay({
                   </a>
                   <button
                     type="button"
-                    className={`cork-copy-btn ${copied ? 'cork-copy-btn--done' : ''}`}
+                    className={`cork-copy-btn ${copyStatus === 'copied' ? 'cork-copy-btn--done' : ''}`}
                     onClick={handleCopyEmail}
                     aria-label="Copy email address"
                   >
-                    {copied ? <Check size={15} /> : <Copy size={15} />}
-                    <span>{copied ? 'Copied!' : 'Copy'}</span>
+                    {copyStatus === 'copied' ? <Check size={15} /> : <Copy size={15} />}
+                    <span>
+                      {copyStatus === 'copied'
+                        ? 'Copied!'
+                        : copyStatus === 'blocked'
+                          ? 'Copy blocked'
+                          : 'Copy'}
+                    </span>
                   </button>
                 </div>
               </div>

@@ -38,16 +38,36 @@ export function Mobile2DPortfolio({
   onNextProject,
   onOpenLightbox,
 }: Mobile2DPortfolioProps) {
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'blocked'>('idle');
   const project = PROJECTS[projectIndex] ?? PROJECTS[0];
 
   const handleCopyEmail = async () => {
     try {
       await navigator.clipboard.writeText(PROFILE.email);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopyStatus('copied');
+      window.setTimeout(() => setCopyStatus('idle'), 2000);
+      return;
     } catch {
-      window.location.href = `mailto:${PROFILE.email}`;
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = PROFILE.email;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        if (ok) {
+          setCopyStatus('copied');
+          window.setTimeout(() => setCopyStatus('idle'), 2000);
+          return;
+        }
+      } catch {
+        // fall through
+      }
+      setCopyStatus('blocked');
+      window.setTimeout(() => setCopyStatus('idle'), 2600);
     }
   };
 
@@ -224,9 +244,19 @@ export function Mobile2DPortfolio({
             <a href={PROFILE.linkedinUrl} target="_blank" rel="noreferrer" className="cork-contact-row">
               <Linkedin size={16} /> LinkedIn ↗
             </a>
-            <button type="button" className="cork-copy-btn" onClick={handleCopyEmail}>
-              {copied ? <Check size={15} /> : <Copy size={15} />}
-              <span>{copied ? 'Email Copied!' : PROFILE.email}</span>
+            <button
+              type="button"
+              className={`cork-copy-btn ${copyStatus === 'copied' ? 'cork-copy-btn--done' : ''}`}
+              onClick={handleCopyEmail}
+            >
+              {copyStatus === 'copied' ? <Check size={15} /> : <Copy size={15} />}
+              <span>
+                {copyStatus === 'copied'
+                  ? 'Email Copied!'
+                  : copyStatus === 'blocked'
+                    ? 'Copy blocked'
+                    : PROFILE.email}
+              </span>
             </button>
             <a href={`mailto:${PROFILE.email}`} className="cork-contact-row">
               <Mail size={16} /> Email Me

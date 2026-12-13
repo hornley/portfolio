@@ -1,11 +1,13 @@
-import { Box, LayoutGrid } from 'lucide-react';
+import { Box, LayoutGrid, Volume2, VolumeX } from 'lucide-react';
 import type { CameraView } from '../types/portfolio';
 
 interface TopNavProps {
   view: CameraView;
   mode2D: boolean;
+  audioPlaying: boolean;
   onNavigate: (view: CameraView) => void;
   onToggleMode2D: () => void;
+  onToggleAudio: () => void;
 }
 
 const NAV_ITEMS: { id: CameraView; label: string }[] = [
@@ -19,8 +21,10 @@ const NAV_ITEMS: { id: CameraView; label: string }[] = [
 export function TopNav({
   view,
   mode2D,
+  audioPlaying,
   onNavigate,
   onToggleMode2D,
+  onToggleAudio,
 }: TopNavProps) {
   return (
     <header className="top-nav" role="banner">
@@ -53,15 +57,28 @@ export function TopNav({
         })}
       </nav>
 
-      <button
-        type="button"
-        className="top-nav__mode-btn"
-        onClick={onToggleMode2D}
-        title={mode2D ? 'Switch to Interactive 3D Studio' : 'Switch to Accessible 2D Card View'}
-      >
-        {mode2D ? <Box size={15} /> : <LayoutGrid size={15} />}
-        <span>{mode2D ? '3D Room' : '2D View'}</span>
-      </button>
+      <div className="top-nav__actions">
+        <button
+          type="button"
+          className={`top-nav__audio-btn ${audioPlaying ? 'top-nav__audio-btn--playing' : ''}`}
+          onClick={onToggleAudio}
+          aria-pressed={audioPlaying}
+          aria-label={audioPlaying ? 'Mute ambient lo-fi music' : 'Play ambient lo-fi music'}
+          title={audioPlaying ? 'Mute Lo-Fi' : 'Play Lo-Fi'}
+        >
+          {audioPlaying ? <Volume2 size={15} /> : <VolumeX size={15} />}
+        </button>
+
+        <button
+          type="button"
+          className="top-nav__mode-btn"
+          onClick={onToggleMode2D}
+          title={mode2D ? 'Switch to Interactive 3D Studio' : 'Switch to Accessible 2D Card View'}
+        >
+          {mode2D ? <Box size={15} /> : <LayoutGrid size={15} />}
+          <span>{mode2D ? '3D Room' : '2D View'}</span>
+        </button>
+      </div>
     </header>
   );
 }

@@ -43,6 +43,14 @@ a {
   color: inherit;
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2.5px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
 .studio-app {
   position: relative;
   width: 100%;
@@ -98,6 +106,7 @@ a {
   border-radius: 999px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  flex-shrink: 0;
   transition: transform 0.18s ease;
 }
 
@@ -141,6 +150,8 @@ a {
   letter-spacing: 0.06em;
   cursor: pointer;
   color: var(--ink-soft);
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.18s ease;
 }
 
@@ -156,6 +167,33 @@ a {
   box-shadow: 0 2px 8px rgba(52, 33, 19, 0.22);
 }
 
+.top-nav__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.top-nav__audio-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(68, 43, 24, 0.32);
+  background: #f3e4c7;
+  color: var(--ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.top-nav__audio-btn--playing {
+  background: #ffe8b0;
+  border-color: #966418;
+}
+
 .top-nav__mode-btn {
   display: inline-flex;
   align-items: center;
@@ -168,6 +206,7 @@ a {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: background 0.18s ease, transform 0.18s ease;
 }
 
@@ -276,6 +315,8 @@ a {
   box-shadow: 0 4px 12px rgba(52, 33, 19, 0.18), 0 2.5px 0 #442b18;
   font-size: 0.82rem;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: transform 0.16s ease, background 0.16s ease;
 }
@@ -305,14 +346,14 @@ a {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 8px 12px;
   border-radius: 999px;
   background: rgba(253, 246, 231, 0.92);
   backdrop-filter: blur(10px);
   border: var(--outline);
   box-shadow: 0 12px 28px rgba(42, 23, 10, 0.24), 0 3px 0 #442b18;
-  max-width: calc(100vw - 260px);
+  max-width: calc(100vw - 32px);
 }
 
 .desk-book-dock__pager {
@@ -1876,6 +1917,7 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 36px;
   padding: 5px 10px;
   border-radius: 999px;
   background: transparent;
@@ -2201,6 +2243,21 @@ a {
 }
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
+@media (max-width: 1120px) {
+  .trophy-summary-card {
+    width: min(280px, calc(100vw - 48px));
+    padding: 16px;
+  }
+  .desk-book-dock {
+    gap: 8px;
+    padding: 7px 10px;
+  }
+  .desk-book-dock__pager {
+    gap: 8px;
+    padding: 0 4px;
+  }
+}
+
 @media (max-width: 1024px) {
   .journal-stage {
     padding: 76px 76px 20px;
@@ -2225,8 +2282,8 @@ a {
     display: none;
   }
   .top-nav__btn {
-    padding: 5px 8px;
-    font-size: 0.68rem;
+    padding: 6px 9px;
+    font-size: 0.7rem;
   }
   .journal-book {
     grid-template-columns: 1fr;
@@ -2266,5 +2323,72 @@ a {
   }
   .home-hud {
     display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .top-nav {
+    top: 10px;
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 6px;
+    column-gap: 8px;
+    padding: 8px 10px;
+    border-radius: 22px;
+  }
+  .top-nav__brand {
+    padding: 2px 4px 2px 2px;
+    gap: 6px;
+  }
+  .top-nav__monogram {
+    width: 28px;
+    height: 28px;
+    font-size: 0.72rem;
+  }
+  .top-nav__name {
+    display: inline;
+    font-size: 0.84rem;
+  }
+  .top-nav__audio-btn {
+    display: inline-flex;
+  }
+  .top-nav__mode-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 0.74rem;
+  }
+  .top-nav__links {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    justify-content: space-between;
+    gap: 2px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(68, 43, 24, 0.14);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .top-nav__links::-webkit-scrollbar {
+    display: none;
+  }
+  .top-nav__btn {
+    min-height: 36px;
+    padding: 6px 4.5px;
+    font-size: 0.62rem;
+    letter-spacing: 0.01em;
+  }
+  .audio-control {
+    display: none;
+  }
+  .fallback-2d {
+    padding: 128px 14px 48px;
+  }
+  .trophy-overlay {
+    padding: 120px 14px 20px;
+  }
+  .corkboard-stage {
+    padding: 120px 14px 20px;
   }
 }

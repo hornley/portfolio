@@ -34,15 +34,16 @@ function getPreset(
         target: [-1.78, 0.94, -1.75],
         fov: 38,
       };
-    case 'achievements':
+    case 'achievements': {
+      const trophyZ = -2.68;
+      const aspect = viewportHeight > 0 ? viewportWidth / viewportHeight : 16 / 9;
+
       if (selectedAchievementId) {
         // Center the clicked trophy in the open left space beside the right-side Polaroid modal.
         const trophyX = TROPHY_WORLD_X[selectedAchievementId];
-        const trophyZ = -2.68;
         const camZ = -0.35;
         const fov = 38;
         const dist = camZ - trophyZ;
-        const aspect = viewportHeight > 0 ? viewportWidth / viewportHeight : 16 / 9;
         const halfH = dist * Math.tan(THREE.MathUtils.degToRad(fov / 2));
         const halfW = halfH * aspect;
 
@@ -65,11 +66,38 @@ function getPreset(
           fov,
         };
       }
+
+      // Unselected shelf overview: frame all 3 trophies cleanly to the right of .trophy-summary-card
+      // across desktop and narrower viewports (e.g., 1024x768) without overlapping Hack-It-UP.
+      const shelfCenterX = -0.53;
+      const fov = 42;
+      const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+      let dist = 3.35;
+      let targetNdcX = 0;
+
+      if (viewportWidth > 820) {
+        const cardWidth = viewportWidth <= 1120 ? 280 : 330;
+        const cardRight = 28 + cardWidth;
+        const openRightWidth = Math.max(200, viewportWidth - cardRight);
+        const openCenterFrac = (cardRight + openRightWidth * 0.5) / viewportWidth;
+        targetNdcX = openCenterFrac * 2 - 1;
+
+        const openNdcHalf = openRightWidth / viewportWidth;
+        const requiredHalfW = 1.32 / Math.max(0.45, openNdcHalf);
+        const requiredDist = requiredHalfW / (aspect * tanHalfFov);
+        dist = Math.max(3.35, Math.min(4.6, requiredDist));
+      } else if (aspect < 1) {
+        dist = Math.max(3.6, 1.45 / (aspect * tanHalfFov));
+      }
+
+      const halfW = dist * tanHalfFov * aspect;
+      const camX = shelfCenterX - targetNdcX * halfW;
       return {
-        position: [-0.95, 2.76, 0.65],
-        target: [-0.95, 2.56, -2.72],
-        fov: 42,
+        position: [camX, 2.76, trophyZ + dist],
+        target: [camX, 2.56, trophyZ],
+        fov,
       };
+    }
     case 'about':
       return {
         position: [0.82, 2.2, -1.32],
@@ -83,12 +111,22 @@ function getPreset(
         fov: 35,
       };
     case 'home':
-    default:
+    default: {
+      const aspect = viewportHeight > 0 ? viewportWidth / viewportHeight : 16 / 9;
+      if (aspect < 1) {
+        // Pull back & widen FOV on portrait viewports so room callout tags stay within frame
+        return {
+          position: [-6.15, 5.1, 6.65],
+          target: [0.22, 1.35, -0.35],
+          fov: 54,
+        };
+      }
       return {
         position: [-4.45, 4.18, 4.82],
         target: [0.32, 1.32, -0.35],
         fov: 42,
       };
+    }
   }
 }
 

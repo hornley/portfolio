@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -33,6 +34,14 @@ export function TrophyModalOverlay({
   onOpenProjectInJournal,
   onOpenLightbox,
 }: TrophyModalOverlayProps) {
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (visible && selectedId) {
+      closeBtnRef.current?.focus();
+    }
+  }, [visible, selectedId]);
+
   if (!visible) return null;
 
   const selected = selectedId
@@ -94,6 +103,7 @@ export function TrophyModalOverlay({
         <article
           className="trophy-modal"
           role="dialog"
+          aria-modal="true"
           aria-label={`${selected.title} award details`}
         >
           <header className="trophy-modal__header">
@@ -114,6 +124,7 @@ export function TrophyModalOverlay({
             </div>
 
             <button
+              ref={closeBtnRef}
               type="button"
               className="trophy-modal__close"
               onClick={() => onSelect(null)}

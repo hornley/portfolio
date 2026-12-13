@@ -150,11 +150,10 @@ export function RoomEnvironment({
       {[
         { pos: [-1.15, 0.012, -2.18] as [number, number, number], size: [3.6, 1.8] as [number, number] },
         { pos: [-0.6, 0.012, -0.82] as [number, number, number], size: [1.1, 1.1] as [number, number] },
-        { pos: [-2.05, 0.012, -1.25] as [number, number, number], size: [0.85, 0.85] as [number, number] },
         { pos: [1.45, 0.012, -2.28] as [number, number, number], size: [1.15, 1.15] as [number, number] },
         { pos: [2.25, 0.012, 1.52] as [number, number, number], size: [2.9, 2.2] as [number, number] },
         { pos: [3.08, 0.012, -1.48] as [number, number, number], size: [1.0, 1.0] as [number, number] },
-        { pos: [-3.1, 0.012, -1.35] as [number, number, number], size: [1.15, 1.15] as [number, number] },
+        { pos: [-3.08, 0.012, -1.52] as [number, number, number], size: [0.85, 0.85] as [number, number] },
       ].map((s, idx) => (
         <mesh key={idx} rotation={[-Math.PI / 2, 0, 0]} position={s.pos}>
           <planeGeometry args={s.size} />
@@ -397,41 +396,67 @@ export function RoomEnvironment({
           </group>
         </group>
 
-        {/* Glowing Amber Articulated Desk Lamp (far left) */}
+        {/* Glowing Amber Articulated Desk Lamp (far left) — properly jointed hierarchy */}
         <group position={[-1.46, 0.905, -0.12]} rotation={[0, 0.55, 0]}>
-          {/* Base */}
+          {/* Weighted terracotta base + brass mount */}
           <mesh position={[0, 0.025, 0]} castShadow>
             <cylinderGeometry args={[0.13, 0.15, 0.05, 18]} />
             <meshStandardMaterial color="#c9653b" roughness={0.55} />
             <InkEdges />
           </mesh>
-          {/* Lower arm */}
-          <mesh position={[-0.04, 0.2, 0]} rotation={[0, 0, 0.24]}>
-            <cylinderGeometry args={[0.018, 0.018, 0.38, 10]} />
-            <meshStandardMaterial color="#583c28" roughness={0.6} />
+          <mesh position={[0, 0.058, 0]}>
+            <sphereGeometry args={[0.026, 12, 12]} />
+            <meshStandardMaterial color="#d49b4b" roughness={0.38} metalness={0.55} />
           </mesh>
-          {/* Upper arm */}
-          <mesh position={[0.06, 0.43, 0]} rotation={[0, 0, -0.58]}>
-            <cylinderGeometry args={[0.016, 0.016, 0.32, 10]} />
-            <meshStandardMaterial color="#583c28" roughness={0.6} />
-          </mesh>
-          {/* Lamp cone shade */}
-          <group position={[0.2, 0.47, 0]} rotation={[0, 0, -0.52]}>
-            <mesh castShadow>
-              <coneGeometry args={[0.145, 0.2, 18, 1, false]} />
-              <meshStandardMaterial color="#d46e42" roughness={0.48} />
-              <InkEdges />
+
+          {/* Lower arm hinged at base mount */}
+          <group position={[0, 0.055, 0]} rotation={[0, 0, 0.28]}>
+            <mesh position={[0, 0.17, 0]} castShadow>
+              <cylinderGeometry args={[0.017, 0.019, 0.34, 10]} />
+              <meshStandardMaterial color="#583c28" roughness={0.6} />
             </mesh>
-            {/* Glowing bulb */}
-            <mesh position={[0, -0.07, 0]}>
-              <sphereGeometry args={[0.06, 12, 12]} />
-              <meshStandardMaterial
-                color="#fff3c4"
-                emissive="#ffae42"
-                emissiveIntensity={2.2}
-                toneMapped={false}
-              />
-            </mesh>
+
+            {/* Articulated brass elbow joint */}
+            <group position={[0, 0.34, 0]}>
+              <mesh>
+                <sphereGeometry args={[0.027, 12, 12]} />
+                <meshStandardMaterial color="#d49b4b" roughness={0.38} metalness={0.55} />
+              </mesh>
+
+              {/* Upper arm angling up and forward-right */}
+              <group rotation={[0, 0, -1.02]}>
+                <mesh position={[0, 0.14, 0]} castShadow>
+                  <cylinderGeometry args={[0.015, 0.017, 0.28, 10]} />
+                  <meshStandardMaterial color="#583c28" roughness={0.6} />
+                </mesh>
+
+                {/* Lamp head socket & cone shade hanging cleanly from apex */}
+                <group position={[0, 0.28, 0]} rotation={[0, 0, 1.19]}>
+                  {/* Top socket cap where upper arm connects */}
+                  <mesh position={[0, 0.008, 0]}>
+                    <cylinderGeometry args={[0.03, 0.038, 0.055, 14]} />
+                    <meshStandardMaterial color="#583c28" roughness={0.55} />
+                    <InkEdges />
+                  </mesh>
+                  {/* Terracotta cone shade below socket cap */}
+                  <mesh position={[0, -0.105, 0]} castShadow>
+                    <coneGeometry args={[0.145, 0.19, 20, 1, false]} />
+                    <meshStandardMaterial color="#d46e42" roughness={0.48} />
+                    <InkEdges />
+                  </mesh>
+                  {/* Warm glowing bulb tucked inside shade */}
+                  <mesh position={[0, -0.165, 0]}>
+                    <sphereGeometry args={[0.055, 12, 12]} />
+                    <meshStandardMaterial
+                      color="#fff3c4"
+                      emissive="#ffae42"
+                      emissiveIntensity={2.2}
+                      toneMapped={false}
+                    />
+                  </mesh>
+                </group>
+              </group>
+            </group>
           </group>
         </group>
 
@@ -493,27 +518,7 @@ export function RoomEnvironment({
         </group>
       </group>
 
-      {/* ==================== WOODEN STOOL & SWIVEL CHAIR ==================== */}
-      {/* Wooden stool tucked on left of desk */}
-      <group position={[-2.1, 0, -1.3]}>
-        <mesh position={[0, 0.5, 0]} castShadow>
-          <cylinderGeometry args={[0.26, 0.26, 0.055, 20]} />
-          <meshStandardMaterial color="#c48146" roughness={0.72} />
-          <InkEdges />
-        </mesh>
-        {[
-          [-0.14, 0.24, -0.14, 0.09, -0.09],
-          [0.14, 0.24, -0.14, 0.09, 0.09],
-          [-0.14, 0.24, 0.14, -0.09, -0.09],
-          [0.14, 0.24, 0.14, -0.09, 0.09],
-        ].map(([x, y, z, rx, rz], idx) => (
-          <mesh key={idx} position={[x, y, z]} rotation={[rx, 0, rz]} castShadow>
-            <cylinderGeometry args={[0.024, 0.02, 0.5, 8]} />
-            <meshStandardMaterial color="#9a5c2c" roughness={0.78} />
-          </mesh>
-        ))}
-      </group>
-
+      {/* ==================== SWIVEL CHAIR ==================== */}
       {/* Ergonomic Swivel Chair */}
       <group position={[-0.64, 0, -0.92]} rotation={[0, -0.35, 0]}>
         {/* 5-star caster base */}
@@ -597,31 +602,6 @@ export function RoomEnvironment({
             <InkEdges color="#253b20" threshold={32} />
           </mesh>
         ))}
-
-        {/* Smaller companion pot */}
-        <group position={[0.42, 0, 0.42]}>
-          <mesh position={[0, 0.16, 0]} castShadow>
-            <cylinderGeometry args={[0.16, 0.12, 0.32, 14]} />
-            <meshStandardMaterial color="#d27b4f" roughness={0.78} />
-            <InkEdges />
-          </mesh>
-          {[
-            [0, 0.44, 0, 0.18, '#669b56'],
-            [0.11, 0.52, 0.06, 0.13, '#7bb168'],
-            [-0.1, 0.5, -0.04, 0.13, '#4f7f45'],
-          ].map(([x, y, z, r, c], idx) => (
-            <mesh
-              key={idx}
-              position={[x as number, y as number, z as number]}
-              scale={[0.9, 1.1, 0.9]}
-              castShadow
-            >
-              <dodecahedronGeometry args={[r as number, 1]} />
-              <meshStandardMaterial color={c as string} roughness={0.85} />
-              <InkEdges color="#253b20" threshold={34} />
-            </mesh>
-          ))}
-        </group>
       </group>
 
       {/* ==================== HOMELAB SERVER RACK & LO-FI SPEAKER (SETUP & MUSIC) ==================== */}
