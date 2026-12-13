@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
-import type { AchievementItem, CameraView } from '../types/portfolio';
+import type { AchievementItem, CameraView, LightboxState } from '../types/portfolio';
 import { CameraRig } from './CameraRig';
 import { Corkboard3D } from './Corkboard3D';
 import { ProjectJournal3D } from './ProjectJournal3D';
@@ -11,23 +11,27 @@ import { TrophyShelf3D } from './TrophyShelf3D';
 
 interface StudioSceneProps {
   view: CameraView;
+  projectIndex: number;
   selectedAchievementId: AchievementItem['id'] | null;
   pageTurnToken: number;
   pageTurnDirection: 'next' | 'prev';
   audioPlaying: boolean;
   onNavigate: (view: CameraView) => void;
   onSelectAchievement: (id: AchievementItem['id']) => void;
+  onOpenLightbox: (state: LightboxState) => void;
   onToggleAudio: () => void;
 }
 
 export function StudioScene({
   view,
+  projectIndex,
   selectedAchievementId,
   pageTurnToken,
   pageTurnDirection,
   audioPlaying,
   onNavigate,
   onSelectAchievement,
+  onOpenLightbox,
   onToggleAudio,
 }: StudioSceneProps) {
   return (
@@ -88,6 +92,17 @@ export function StudioScene({
         color="#ffd27a"
       />
 
+      {/* Warm reading fill light over the open 3D book when reading projects */}
+      {view === 'projects' && (
+        <pointLight
+          position={[-1.78, 1.92, -1.68]}
+          intensity={1.35}
+          distance={2.6}
+          decay={2}
+          color="#fff4de"
+        />
+      )}
+
       <Suspense fallback={null}>
         <RoomEnvironment
           view={view}
@@ -96,9 +111,11 @@ export function StudioScene({
         />
         <ProjectJournal3D
           view={view}
+          projectIndex={projectIndex}
           pageTurnToken={pageTurnToken}
           pageTurnDirection={pageTurnDirection}
           onOpenProjects={() => onNavigate('projects')}
+          onOpenLightbox={onOpenLightbox}
         />
         <TrophyShelf3D
           view={view}

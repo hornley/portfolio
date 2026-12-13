@@ -435,8 +435,8 @@ export function RoomEnvironment({
           </group>
         </group>
 
-        {/* Warm Ceramic Coffee Mug + Steam (next to journal/keyboard) */}
-        <group position={[-0.08, 0.905, 0.36]}>
+        {/* Warm Ceramic Coffee Mug + Steam (framed beside open sketchbook) */}
+        <group position={[0.24, 0.905, 0.44]}>
           {/* Coaster */}
           <mesh position={[0, 0.008, 0]}>
             <cylinderGeometry args={[0.095, 0.095, 0.014, 16]} />
@@ -470,8 +470,8 @@ export function RoomEnvironment({
         </group>
 
         {/* Pen resting beside sketchbook */}
-        <mesh position={[-0.28, 0.916, 0.28]} rotation={[0, 0.42, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.01, 0.01, 0.32, 8]} />
+        <mesh position={[0.06, 0.916, 0.36]} rotation={[0, 0.22, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.011, 0.011, 0.34, 8]} />
           <meshStandardMaterial color="#352d2a" roughness={0.5} />
         </mesh>
 

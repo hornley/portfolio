@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { easing } from 'maath';
 import * as THREE from 'three';
@@ -25,6 +25,36 @@ interface SingleTrophyProps {
   onHoverChange: (hovered: boolean) => void;
 }
 
+function createCupEngravingTexture(label: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle etched double-line accent & dark-gold engraved text directly on the metal cup
+  ctx.strokeStyle = 'rgba(72, 42, 8, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(96, 36);
+  ctx.lineTo(416, 36);
+  ctx.moveTo(116, 124);
+  ctx.lineTo(396, 124);
+  ctx.stroke();
+
+  ctx.fillStyle = '#472907';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(label, 256, 82);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function SingleTrophy({
   item,
   position,
@@ -39,10 +69,74 @@ function SingleTrophy({
   const glowRingRef = useRef<THREE.Mesh>(null);
   const bouncePulseRef = useRef(0);
 
+  const isTall = item.trophyStyle === 'gold-cup-tall';
+  const cupTopR = isTall ? 0.175 : 0.192;
+  const cupBotR = 0.078;
+  const cupH = isTall ? 0.34 : 0.3;
+  const cupCenterY = isTall ? 0.42 : 0.4;
+  const cupTopY = cupCenterY + cupH / 2;
+  const cupBotY = cupCenterY - cupH / 2;
+
   const plaqueTex = useMemo(
     () => createPlaqueTexture(item.shortLabel, item.plaqueText),
     [item.shortLabel, item.plaqueText],
   );
+
+  const cupEngraveTex = useMemo(
+    () => createCupEngravingTexture(item.shortLabel),
+    [item.shortLabel],
+  );
+
+  // Sculpted S-curve handles whose top AND bottom ends embed solidly inside the tapered cup body
+  const { leftHandleGeo, rightHandleGeo, cupLabelGeo } = useMemo(() => {
+    const buildHandle = (side: -1 | 1) => {
+      const yTop = cupTopY - 0.035;
+      const yMidUpper = cupCenterY + cupH * 0.24;
+      const yMidLower = cupCenterY - cupH * 0.06;
+      const yBot = cupBotY + 0.048;
+
+      // Radius of the tapered cup at top & bottom attachment heights (inset by 0.02 to fuse seamlessly)
+      const rAt = (y: number) => {
+        const t = (y - cupBotY) / cupH;
+        return THREE.MathUtils.lerp(cupBotR, cupTopR, t);
+      };
+
+      const pts = [
+        new THREE.Vector3(side * (rAt(yTop) - 0.02), yTop, 0),
+        new THREE.Vector3(side * (rAt(yTop) + 0.075), yMidUpper + 0.03, 0),
+        new THREE.Vector3(side * (rAt(yMidLower) + 0.105), yMidLower + 0.02, 0),
+        new THREE.Vector3(side * (rAt(yBot) + 0.042), yBot - 0.01, 0),
+        new THREE.Vector3(side * (rAt(yBot) - 0.022), yBot + 0.008, 0),
+      ];
+      const curve = new THREE.CatmullRomCurve3(pts);
+      return new THREE.TubeGeometry(curve, 24, 0.0175, 10, false);
+    };
+
+    // Conical label arc hugging the exact outer slope of the chalice bowl (no floating flat card!)
+    const labelH = cupH * 0.34;
+    const labelCenterY = cupCenterY + cupH * 0.08;
+    const tTop = (labelCenterY + labelH / 2 - cupBotY) / cupH;
+    const tBot = (labelCenterY - labelH / 2 - cupBotY) / cupH;
+    const rLabelTop = THREE.MathUtils.lerp(cupBotR, cupTopR, tTop) + 0.003;
+    const rLabelBot = THREE.MathUtils.lerp(cupBotR, cupTopR, tBot) + 0.003;
+    const arcSpan = 1.15;
+    const labelGeo = new THREE.CylinderGeometry(
+      rLabelTop,
+      rLabelBot,
+      labelH,
+      24,
+      1,
+      true,
+      -arcSpan / 2,
+      arcSpan,
+    );
+
+    return {
+      leftHandleGeo: buildHandle(-1),
+      rightHandleGeo: buildHandle(1),
+      cupLabelGeo: labelGeo,
+    };
+  }, [cupBotR, cupBotY, cupCenterY, cupH, cupTopR, cupTopY]);
 
   // 5-pointed star extruded shape for the Code Relay Crystal Star trophy
   const starGeo = useMemo(() => {
@@ -66,6 +160,17 @@ function SingleTrophy({
       bevelSegments: 2,
     });
   }, []);
+
+  useEffect(() => {
+    return () => {
+      leftHandleGeo.dispose();
+      rightHandleGeo.dispose();
+      cupLabelGeo.dispose();
+      starGeo.dispose();
+      plaqueTex.dispose();
+      cupEngraveTex.dispose();
+    };
+  }, [leftHandleGeo, rightHandleGeo, cupLabelGeo, starGeo, plaqueTex, cupEngraveTex]);
 
   const isHighlighted = (isShelfView && (hovered || isSelected)) || shelfHovered;
 
@@ -106,7 +211,13 @@ function SingleTrophy({
   });
 
   const goldEmissive = isHighlighted ? '#ffb938' : '#5e3b00';
-  const goldEmissiveIntensity = isSelected ? 0.52 : hovered ? 0.44 : shelfHovered ? 0.25 : 0.06;
+  const goldEmissiveIntensity = isSelected
+    ? 0.52
+    : hovered
+      ? 0.44
+      : shelfHovered
+        ? 0.25
+        : 0.06;
 
   return (
     <group>
@@ -149,7 +260,6 @@ function SingleTrophy({
         {item.trophyStyle === 'crystal-star' ? (
           /* ==================== CRYSTAL / STAR AWARD (CODE RELAY) ==================== */
           <group>
-            {/* Polished marble-crystal base */}
             <mesh position={[0, 0.04, 0]} castShadow>
               <boxGeometry args={[0.32, 0.08, 0.18]} />
               <meshStandardMaterial
@@ -161,7 +271,6 @@ function SingleTrophy({
               />
               <InkEdges color="#3f5364" />
             </mesh>
-            {/* Angled crystal obelisk body */}
             <mesh position={[0, 0.23, 0]} rotation={[0, 0, -0.04]} castShadow>
               <boxGeometry args={[0.25, 0.32, 0.08]} />
               <meshStandardMaterial
@@ -175,12 +284,10 @@ function SingleTrophy({
               />
               <InkEdges color="#486478" />
             </mesh>
-            {/* Etched front plaque */}
             <mesh position={[0, 0.21, 0.044]} rotation={[0, 0, -0.04]}>
               <planeGeometry args={[0.21, 0.085]} />
               <meshStandardMaterial map={plaqueTex} roughness={0.35} />
             </mesh>
-            {/* Golden 5-point star perched atop the crystal prism */}
             <mesh
               geometry={starGeo}
               position={[0.01, 0.44, -0.018]}
@@ -198,7 +305,7 @@ function SingleTrophy({
             </mesh>
           </group>
         ) : (
-          /* ==================== CLASSIC GOLDEN HACKATHON CUP ==================== */
+          /* ==================== UNIFIED SCULPTED GOLDEN HACKATHON CUP ==================== */
           <group>
             {/* Stepped wooden trophy pedestal */}
             <mesh position={[0, 0.045, 0]} castShadow>
@@ -211,37 +318,48 @@ function SingleTrophy({
               <meshStandardMaterial color="#7d4825" roughness={0.64} />
               <InkEdges />
             </mesh>
-            {/* Brass nameplate plaque */}
-            <mesh position={[0, 0.065, 0.132]}>
+            {/* Brass nameplate flush on pedestal front */}
+            <mesh position={[0, 0.055, 0.132]}>
               <planeGeometry args={[0.24, 0.072]} />
               <meshStandardMaterial map={plaqueTex} roughness={0.35} metalness={0.4} />
             </mesh>
 
-            {/* Cup pedestal stem */}
-            <mesh position={[0, 0.21, 0]} castShadow>
-              <cylinderGeometry args={[0.045, 0.09, 0.12, 16]} />
+            {/* Pedestal collar ring + stem fusing cleanly into the cup bowl */}
+            <mesh position={[0, 0.172, 0]} castShadow>
+              <cylinderGeometry args={[0.095, 0.105, 0.025, 18]} />
+              <meshStandardMaterial
+                color="#e8b33b"
+                emissive={goldEmissive}
+                emissiveIntensity={goldEmissiveIntensity}
+                roughness={0.28}
+                metalness={0.76}
+              />
+            </mesh>
+            <mesh position={[0, 0.225, 0]} castShadow>
+              <cylinderGeometry args={[0.052, 0.086, 0.13, 18]} />
               <meshStandardMaterial
                 color="#f4c44e"
                 emissive={goldEmissive}
                 emissiveIntensity={goldEmissiveIntensity}
                 roughness={0.26}
-                metalness={0.75}
+                metalness={0.76}
+              />
+            </mesh>
+            {/* Rounded collar ring where bowl meets stem */}
+            <mesh position={[0, cupBotY + 0.008, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[cupBotR - 0.004, 0.016, 10, 20]} />
+              <meshStandardMaterial
+                color="#f6c952"
+                emissive={goldEmissive}
+                emissiveIntensity={goldEmissiveIntensity}
+                roughness={0.24}
+                metalness={0.78}
               />
             </mesh>
 
             {/* Main sculpted chalice bowl */}
-            <mesh
-              position={[0, item.trophyStyle === 'gold-cup-tall' ? 0.42 : 0.4, 0]}
-              castShadow
-            >
-              <cylinderGeometry
-                args={[
-                  item.trophyStyle === 'gold-cup-tall' ? 0.175 : 0.195,
-                  0.075,
-                  item.trophyStyle === 'gold-cup-tall' ? 0.34 : 0.3,
-                  20,
-                ]}
-              />
+            <mesh position={[0, cupCenterY, 0]} castShadow>
+              <cylinderGeometry args={[cupTopR, cupBotR, cupH, 24]} />
               <meshStandardMaterial
                 color="#f7ca54"
                 emissive={goldEmissive}
@@ -252,19 +370,23 @@ function SingleTrophy({
               <InkEdges color="#664010" threshold={28} />
             </mesh>
 
-            {/* Top decorative golden rim */}
+            {/* Curved engraved label hugging the chalice wall cleanly */}
             <mesh
-              position={[0, item.trophyStyle === 'gold-cup-tall' ? 0.59 : 0.55, 0]}
-              rotation={[Math.PI / 2, 0, 0]}
+              geometry={cupLabelGeo}
+              position={[0, cupCenterY + cupH * 0.08, 0]}
             >
-              <torusGeometry
-                args={[
-                  item.trophyStyle === 'gold-cup-tall' ? 0.175 : 0.195,
-                  0.018,
-                  10,
-                  22,
-                ]}
+              <meshStandardMaterial
+                map={cupEngraveTex}
+                transparent
+                depthWrite={false}
+                roughness={0.35}
+                metalness={0.5}
               />
+            </mesh>
+
+            {/* Top decorative golden lip rim */}
+            <mesh position={[0, cupTopY, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[cupTopR, 0.019, 12, 24]} />
               <meshStandardMaterial
                 color="#ffe07d"
                 emissive={goldEmissive}
@@ -274,32 +396,24 @@ function SingleTrophy({
               />
             </mesh>
 
-            {/* Left & Right classic curved cup handles */}
-            {[-1, 1].map((side) => (
-              <mesh
-                key={side}
-                position={[
-                  side * (item.trophyStyle === 'gold-cup-tall' ? 0.175 : 0.19),
-                  0.43,
-                  0,
-                ]}
-                rotation={[0, 0, side === -1 ? Math.PI / 2 : -Math.PI / 2]}
-              >
-                <torusGeometry args={[0.095, 0.018, 8, 16, Math.PI]} />
-                <meshStandardMaterial
-                  color="#f0bc42"
-                  emissive={goldEmissive}
-                  emissiveIntensity={goldEmissiveIntensity}
-                  roughness={0.26}
-                  metalness={0.76}
-                />
-              </mesh>
-            ))}
-
-            {/* Cup front engraved badge */}
-            <mesh position={[0, 0.43, item.trophyStyle === 'gold-cup-tall' ? 0.145 : 0.16]}>
-              <planeGeometry args={[0.2, 0.068]} />
-              <meshStandardMaterial map={plaqueTex} roughness={0.32} metalness={0.3} />
+            {/* Seamlessly connected left & right S-curved cup handles */}
+            <mesh geometry={leftHandleGeo} castShadow>
+              <meshStandardMaterial
+                color="#f0bc42"
+                emissive={goldEmissive}
+                emissiveIntensity={goldEmissiveIntensity}
+                roughness={0.26}
+                metalness={0.76}
+              />
+            </mesh>
+            <mesh geometry={rightHandleGeo} castShadow>
+              <meshStandardMaterial
+                color="#f0bc42"
+                emissive={goldEmissive}
+                emissiveIntensity={goldEmissiveIntensity}
+                roughness={0.26}
+                metalness={0.76}
+              />
             </mesh>
           </group>
         )}

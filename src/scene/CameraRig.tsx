@@ -22,21 +22,21 @@ function getPreset(
   switch (view) {
     case 'projects':
       return {
-        position: [-1.92, 1.98, -1.34],
-        target: [-1.92, 0.92, -1.84],
-        fov: 40,
+        position: [-1.78, 2.14, -1.36],
+        target: [-1.78, 0.94, -1.75],
+        fov: 38,
       };
     case 'achievements':
       if (selectedAchievementId) {
         return {
-          position: [0.22, 2.75, -0.28],
-          target: [0.34, 2.58, -2.72],
+          position: [0.35, 2.75, -0.12],
+          target: [0.42, 2.58, -2.72],
           fov: 40,
         };
       }
       return {
-        position: [-0.48, 2.74, -0.34],
-        target: [-0.48, 2.58, -2.72],
+        position: [-0.95, 2.76, 0.32],
+        target: [-1.02, 2.58, -2.72],
         fov: 42,
       };
     case 'about':
@@ -47,9 +47,9 @@ function getPreset(
       };
     case 'contact':
       return {
-        position: [1.05, 2.1, -1.04],
-        target: [3.51, 2.06, -1.04],
-        fov: 40,
+        position: [1.38, 1.98, -0.86],
+        target: [3.51, 1.96, -0.88],
+        fov: 35,
       };
     case 'home':
     default:
@@ -71,9 +71,9 @@ export function CameraRig({ view, selectedAchievementId }: CameraRigProps) {
     const dt = Math.min(delta, 0.05);
     const preset = getPreset(view, selectedAchievementId);
 
-    // Subtle responsive parallax for depth without making UI targets wobble
-    const px = view === 'home' ? pointer.x * 0.28 : pointer.x * 0.04;
-    const py = view === 'home' ? pointer.y * 0.16 : pointer.y * 0.03;
+    // Subtle responsive parallax in overview; keep book rock-steady while reading
+    const px = view === 'home' ? pointer.x * 0.28 : view === 'projects' ? 0 : pointer.x * 0.04;
+    const py = view === 'home' ? pointer.y * 0.16 : view === 'projects' ? 0 : pointer.y * 0.03;
 
     desiredPos.current.set(
       preset.position[0] + px,

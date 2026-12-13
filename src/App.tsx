@@ -4,7 +4,7 @@ import { lofiAudio } from './audio/lofiSynth';
 import { CorkboardOverlay } from './components/CorkboardOverlay';
 import { Mobile2DPortfolio } from './components/Mobile2DPortfolio';
 import { PhotoLightbox } from './components/PhotoLightbox';
-import { ProjectJournalOverlay } from './components/ProjectJournalOverlay';
+import { ProjectDeskControls } from './components/ProjectDeskControls';
 import { TopNav } from './components/TopNav';
 import { TrophyModalOverlay } from './components/TrophyModalOverlay';
 import { ACHIEVEMENTS, PROJECTS } from './data/portfolio';
@@ -37,9 +37,16 @@ export function App() {
   const [webglAvailable] = useState(() => detectWebGL());
   const [mode2D, setMode2D] = useState(() => !detectWebGL() || window.innerWidth < 768);
 
-  // Gracefully sync overlays with the 3D camera swoop & book opening animation
+  // Gracefully sync overlays with the 3D camera swoop (never unmount corkboard when toggling About <-> Contact!)
   useEffect(() => {
     if (view === 'home' || mode2D) {
+      setOverlayReadyView(view);
+      return;
+    }
+    const isCorkboardSwitch =
+      (view === 'about' || view === 'contact') &&
+      (overlayReadyView === 'about' || overlayReadyView === 'contact');
+    if (isCorkboardSwitch) {
       setOverlayReadyView(view);
       return;
     }
@@ -48,7 +55,7 @@ export function App() {
       setOverlayReadyView(view);
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [view, mode2D]);
+  }, [view, mode2D, overlayReadyView]);
 
   const handleNavigate = useCallback((nextView: CameraView) => {
     setView(nextView);
@@ -210,12 +217,14 @@ export function App() {
           <div className="studio-viewport">
             <StudioScene
               view={view}
+              projectIndex={projectIndex}
               selectedAchievementId={selectedAchievementId}
               pageTurnToken={pageTurnToken}
               pageTurnDirection={pageTurnDirection}
               audioPlaying={audioPlaying}
               onNavigate={handleNavigate}
               onSelectAchievement={(id) => setSelectedAchievementId(id)}
+              onOpenLightbox={setLightbox}
               onToggleAudio={handleToggleAudio}
             />
           </div>
@@ -233,12 +242,10 @@ export function App() {
             </div>
           )}
 
-          {/* PROJECTS — Zoomed Open Journal with Left/Right Screen Arrows & Page-Turn Animation */}
-          <ProjectJournalOverlay
-            visible={view === 'projects' && overlayReadyView === 'projects'}
+          {/* PROJECTS — Pure 3D Book on Desk with Side Page-Flip Arrows & Slim Bottom Dock */}
+          <ProjectDeskControls
+            visible={view === 'projects'}
             projectIndex={projectIndex}
-            flipDirection={pageTurnDirection}
-            flipToken={pageTurnToken}
             onPrev={handlePrevProject}
             onNext={handleNextProject}
             onJumpTo={handleJumpProject}
@@ -258,13 +265,16 @@ export function App() {
             onOpenLightbox={setLightbox}
           />
 
-          {/* ABOUT & CONTACT — Corkboard Focus Overlay */}
+          {/* ABOUT & CONTACT — Corkboard Focus Overlay (smoothly zooms onto Contact without closing) */}
           <CorkboardOverlay
             view={
-              (view === 'about' || view === 'contact') && overlayReadyView === view
+              (view === 'about' || view === 'contact') &&
+              (overlayReadyView === 'about' || overlayReadyView === 'contact')
                 ? view
                 : 'home'
             }
+            onFocusAbout={() => handleNavigate('about')}
+            onFocusContact={() => handleNavigate('contact')}
             onBackToRoom={() => handleNavigate('home')}
           />
         </>

@@ -285,6 +285,101 @@ a {
   background: #fff9eb;
 }
 
+/* ==================== 3D DESK BOOK NON-BLOCKING CONTROLS ==================== */
+.desk-book-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+  pointer-events: none;
+}
+
+.desk-book-hud .journal-side-arrow {
+  pointer-events: auto;
+}
+
+.desk-book-dock {
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(253, 246, 231, 0.92);
+  backdrop-filter: blur(10px);
+  border: var(--outline);
+  box-shadow: 0 12px 28px rgba(42, 23, 10, 0.24), 0 3px 0 #442b18;
+  max-width: calc(100vw - 260px);
+}
+
+.desk-book-dock__pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px;
+}
+
+.desk-book-dock__label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.desk-book-dock__label strong {
+  color: var(--ink);
+}
+
+.desk-book-dock__dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.desk-book-dock__actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.desk-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-decoration: none;
+  border: 1.5px solid #442b18;
+  background: #f4e6ca;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.desk-dock-btn:hover {
+  transform: translateY(-1px);
+  background: #fff3d6;
+}
+
+.desk-dock-btn--primary {
+  background: var(--terracotta);
+  color: #fff9ef;
+}
+
+.desk-dock-btn--primary:hover {
+  background: #d87145;
+}
+
+.desk-dock-btn--secondary {
+  background: #fdf6e7;
+}
+
 /* ==================== PROJECTS OPEN JOURNAL VIEW ==================== */
 .journal-stage {
   position: fixed;
@@ -1341,6 +1436,14 @@ a {
   border: 3px solid #3c2211;
   box-shadow: 0 24px 48px rgba(42, 23, 10, 0.35), 0 6px 0 #3c2211;
   display: flex;
+  transform-origin: 76% 78%;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.45s ease;
+}
+
+.corkboard-frame--zoom-contact {
+  transform: scale(1.36) translate(-18%, -14%);
+  box-shadow: 0 32px 64px rgba(32, 16, 6, 0.42), 0 6px 0 #3c2211;
 }
 
 .corkboard-surface {
@@ -1367,6 +1470,25 @@ a {
   border-radius: 10px;
   padding: 22px 20px 18px;
   box-shadow: 0 12px 22px rgba(52, 33, 19, 0.2);
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.38s ease,
+    filter 0.38s ease,
+    box-shadow 0.4s ease;
+}
+
+.cork-pins-wrap {
+  transition: opacity 0.38s ease, filter 0.38s ease;
+}
+
+.cork-note--receded {
+  opacity: 0.42;
+  filter: blur(1px);
+  cursor: pointer;
+}
+
+.cork-note--receded:hover {
+  opacity: 0.72;
+  filter: blur(0px);
 }
 
 .cork-note--about {
@@ -1375,12 +1497,39 @@ a {
 
 .cork-note--contact {
   transform: rotate(0.9deg);
-  transition: box-shadow 0.25s ease, transform 0.25s ease;
+  cursor: pointer;
 }
 
-.cork-note--highlighted {
-  transform: rotate(0deg) scale(1.02);
-  box-shadow: 0 0 0 4px rgba(255, 210, 102, 0.8), 0 18px 34px rgba(52, 33, 19, 0.3);
+.cork-note--zoomed {
+  transform: rotate(0deg) scale(1.03);
+  cursor: default;
+  box-shadow: 0 18px 38px rgba(42, 23, 10, 0.32), 0 0 0 3px rgba(255, 214, 112, 0.65);
+}
+
+.cork-contact__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cork-zoom-out-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(68, 43, 24, 0.35);
+  background: #f3e4c7;
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.cork-zoom-out-btn:hover {
+  background: #ffe8b8;
 }
 
 .pushpin {
@@ -1689,8 +1838,11 @@ a {
 }
 
 .corkboard-footer {
+  position: relative;
+  z-index: 5;
   display: flex;
   justify-content: center;
+  gap: 10px;
 }
 
 /* ==================== AMBIENT LO-FI AUDIO TOGGLE ==================== */
@@ -2076,6 +2228,9 @@ a {
   .journal-book__spine,
   .journal-turning-sheet {
     display: none;
+  }
+  .corkboard-frame--zoom-contact {
+    transform: scale(1.04);
   }
   .corkboard-surface,
   .f2d-project-layout,
