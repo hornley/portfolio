@@ -1,0 +1,329 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
+import { lofiAudio } from './audio/lofiSynth';
+import { CorkboardOverlay } from './components/CorkboardOverlay';
+import { Mobile2DPortfolio } from './components/Mobile2DPortfolio';
+import { PhotoLightbox } from './components/PhotoLightbox';
+import { ProjectJournalOverlay } from './components/ProjectJournalOverlay';
+import { TopNav } from './components/TopNav';
+import { TrophyModalOverlay } from './components/TrophyModalOverlay';
+import { ACHIEVEMENTS, PROJECTS } from './data/portfolio';
+import { StudioScene } from './scene/StudioScene';
+import type { AchievementItem, CameraView, LightboxState } from './types/portfolio';
+
+function detectWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(
+      window.WebGLRenderingContext &&
+        (canvas.getContext('webgl2') || canvas.getContext('webgl')),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function App() {
+  const [view, setView] = useState<CameraView>('home');
+  const [overlayReadyView, setOverlayReadyView] = useState<CameraView>('home');
+  const [projectIndex, setProjectIndex] = useState(0);
+  const [pageTurnToken, setPageTurnToken] = useState(0);
+  const [pageTurnDirection, setPageTurnDirection] = useState<'next' | 'prev'>('next');
+  const [selectedAchievementId, setSelectedAchievementId] = useState<
+    AchievementItem['id'] | null
+  >(null);
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [webglAvailable] = useState(() => detectWebGL());
+  const [mode2D, setMode2D] = useState(() => !detectWebGL() || window.innerWidth < 768);
+
+  // Gracefully sync overlays with the 3D camera swoop & book opening animation
+  useEffect(() => {
+    if (view === 'home' || mode2D) {
+      setOverlayReadyView(view);
+      return;
+    }
+    const delay = view === 'projects' ? 320 : 240;
+    const timer = window.setTimeout(() => {
+      setOverlayReadyView(view);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [view, mode2D]);
+
+  const handleNavigate = useCallback((nextView: CameraView) => {
+    setView(nextView);
+    if (nextView !== 'achievements') {
+      setSelectedAchievementId(null);
+    }
+  }, []);
+
+  const handlePrevProject = useCallback(() => {
+    setPageTurnDirection('prev');
+    setPageTurnToken((n) => n + 1);
+    setProjectIndex((i) => (i - 1 + PROJECTS.length) % PROJECTS.length);
+  }, []);
+
+  const handleNextProject = useCallback(() => {
+    setPageTurnDirection('next');
+    setPageTurnToken((n) => n + 1);
+    setProjectIndex((i) => (i + 1) % PROJECTS.length);
+  }, []);
+
+  const handleJumpProject = useCallback(
+    (targetIdx: number) => {
+      if (targetIdx === projectIndex) return;
+      setPageTurnDirection(targetIdx > projectIndex ? 'next' : 'prev');
+      setPageTurnToken((n) => n + 1);
+      setProjectIndex(targetIdx);
+    },
+    [projectIndex],
+  );
+
+  const handleOpenProjectInJournal = useCallback((projectId: string) => {
+    const idx = PROJECTS.findIndex((p) => p.id === projectId);
+    if (idx >= 0) {
+      setProjectIndex(idx);
+    }
+    setSelectedAchievementId(null);
+    setView('projects');
+  }, []);
+
+  const cycleTrophy = useCallback((delta: number) => {
+    setSelectedAchievementId((curr) => {
+      const currentIdx = curr ? ACHIEVEMENTS.findIndex((a) => a.id === curr) : -1;
+      const nextIdx =
+        currentIdx === -1
+          ? delta > 0
+            ? 0
+            : ACHIEVEMENTS.length - 1
+          : (currentIdx + delta + ACHIEVEMENTS.length) % ACHIEVEMENTS.length;
+      return ACHIEVEMENTS[nextIdx].id;
+    });
+  }, []);
+
+  const handleToggleAudio = useCallback(() => {
+    const playing = lofiAudio.toggle();
+    setAudioPlaying(playing);
+  }, []);
+
+  // Stop lo-fi audio cleanly on unmount
+  useEffect(() => {
+    return () => {
+      lofiAudio.stop();
+    };
+  }, []);
+
+  // Global keyboard navigation: Esc to zoom out, Left/Right to flip pages or cycle trophies/photos
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        if (lightbox) {
+          setLightbox(null);
+          return;
+        }
+        if (selectedAchievementId) {
+          setSelectedAchievementId(null);
+          return;
+        }
+        if (view !== 'home') {
+          handleNavigate('home');
+        }
+        return;
+      }
+
+      if (event.key === 'ArrowLeft') {
+        if (lightbox) {
+          setLightbox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index: (prev.index - 1 + prev.photos.length) % prev.photos.length,
+                }
+              : null,
+          );
+          return;
+        }
+        if (view === 'projects') {
+          handlePrevProject();
+          return;
+        }
+        if (view === 'achievements') {
+          cycleTrophy(-1);
+        }
+      }
+
+      if (event.key === 'ArrowRight') {
+        if (lightbox) {
+          setLightbox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index: (prev.index + 1) % prev.photos.length,
+                }
+              : null,
+          );
+          return;
+        }
+        if (view === 'projects') {
+          handleNextProject();
+          return;
+        }
+        if (view === 'achievements') {
+          cycleTrophy(1);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    lightbox,
+    selectedAchievementId,
+    view,
+    handleNavigate,
+    handlePrevProject,
+    handleNextProject,
+    cycleTrophy,
+  ]);
+
+  return (
+    <div className={`studio-app ${mode2D ? 'studio-app--2d' : ''}`}>
+      <TopNav
+        view={view}
+        mode2D={mode2D}
+        onNavigate={handleNavigate}
+        onToggleMode2D={() => {
+          if (!webglAvailable) return;
+          setMode2D((v) => !v);
+        }}
+      />
+
+      {!mode2D && webglAvailable ? (
+        <>
+          <div className="studio-viewport">
+            <StudioScene
+              view={view}
+              selectedAchievementId={selectedAchievementId}
+              pageTurnToken={pageTurnToken}
+              pageTurnDirection={pageTurnDirection}
+              audioPlaying={audioPlaying}
+              onNavigate={handleNavigate}
+              onSelectAchievement={(id) => setSelectedAchievementId(id)}
+              onToggleAudio={handleToggleAudio}
+            />
+          </div>
+
+          {/* Subtle Home exploration badge */}
+          {view === 'home' && (
+            <div className="home-hud">
+              <div className="home-hud__intro">
+                <span className="home-hud__dot" />
+                <span>
+                  Click the <strong>Sketchbook</strong>, <strong>Trophy Shelf</strong>,{' '}
+                  <strong>Corkboard</strong>, or <strong>Studio Speaker</strong> to explore
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* PROJECTS — Zoomed Open Journal with Left/Right Screen Arrows & Page-Turn Animation */}
+          <ProjectJournalOverlay
+            visible={view === 'projects' && overlayReadyView === 'projects'}
+            projectIndex={projectIndex}
+            flipDirection={pageTurnDirection}
+            flipToken={pageTurnToken}
+            onPrev={handlePrevProject}
+            onNext={handleNextProject}
+            onJumpTo={handleJumpProject}
+            onBackToRoom={() => handleNavigate('home')}
+            onOpenLightbox={setLightbox}
+          />
+
+          {/* ACHIEVEMENTS — Trophy Shelf Summary & Taped Polaroid Floating Modal */}
+          <TrophyModalOverlay
+            visible={view === 'achievements' && overlayReadyView === 'achievements'}
+            selectedId={selectedAchievementId}
+            onSelect={setSelectedAchievementId}
+            onPrevTrophy={() => cycleTrophy(-1)}
+            onNextTrophy={() => cycleTrophy(1)}
+            onBackToRoom={() => handleNavigate('home')}
+            onOpenProjectInJournal={handleOpenProjectInJournal}
+            onOpenLightbox={setLightbox}
+          />
+
+          {/* ABOUT & CONTACT — Corkboard Focus Overlay */}
+          <CorkboardOverlay
+            view={
+              (view === 'about' || view === 'contact') && overlayReadyView === view
+                ? view
+                : 'home'
+            }
+            onBackToRoom={() => handleNavigate('home')}
+          />
+        </>
+      ) : (
+        <Mobile2DPortfolio
+          activeSection={view}
+          projectIndex={projectIndex}
+          onPrevProject={handlePrevProject}
+          onNextProject={handleNextProject}
+          onOpenLightbox={setLightbox}
+        />
+      )}
+
+      {/* Subtle bottom-right ambient lo-fi audio toggle */}
+      <button
+        type="button"
+        className={`audio-toggle ${audioPlaying ? 'audio-toggle--playing' : ''}`}
+        onClick={handleToggleAudio}
+        aria-pressed={audioPlaying}
+        aria-label={audioPlaying ? 'Mute ambient lo-fi music' : 'Play ambient lo-fi music'}
+      >
+        {audioPlaying ? <Volume2 size={16} /> : <VolumeX size={16} />}
+        <span>{audioPlaying ? 'Lo-Fi On' : 'Lo-Fi Off'}</span>
+        {audioPlaying && (
+          <span className="audio-eq" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+      </button>
+
+      {/* Shared Polaroid / Project Preview Lightbox */}
+      <PhotoLightbox
+        state={lightbox}
+        onClose={() => setLightbox(null)}
+        onPrev={() =>
+          setLightbox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index: (prev.index - 1 + prev.photos.length) % prev.photos.length,
+                }
+              : null,
+          )
+        }
+        onNext={() =>
+          setLightbox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index: (prev.index + 1) % prev.photos.length,
+                }
+              : null,
+          )
+        }
+      />
+    </div>
+  );
+}
+
+export default App;
