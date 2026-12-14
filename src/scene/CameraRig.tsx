@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { easing } from 'maath';
 import * as THREE from 'three';
@@ -7,6 +7,7 @@ import type { AchievementItem, CameraView } from '../types/portfolio';
 interface CameraRigProps {
   view: CameraView;
   selectedAchievementId: AchievementItem['id'] | null;
+  reducedMotion: boolean;
 }
 
 interface CameraPreset {
@@ -130,19 +131,23 @@ function getPreset(
   }
 }
 
-export function CameraRig({ view, selectedAchievementId }: CameraRigProps) {
+export function CameraRig({ view, selectedAchievementId, reducedMotion }: CameraRigProps) {
   const { camera, size } = useThree();
   const currentLookAt = useRef(new THREE.Vector3(0.32, 1.32, -0.35));
   const desiredPos = useRef(new THREE.Vector3());
   const desiredTarget = useRef(new THREE.Vector3());
+  const preset = useMemo(
+    () => getPreset(view, selectedAchievementId, size.width, size.height),
+    [view, selectedAchievementId, size.width, size.height],
+  );
 
   useFrame(({ pointer }, delta) => {
     const dt = Math.min(delta, 0.05);
-    const preset = getPreset(view, selectedAchievementId, size.width, size.height);
 
     // Subtle responsive parallax in overview; keep book rock-steady while reading
-    const px = view === 'home' ? pointer.x * 0.28 : view === 'projects' ? 0 : pointer.x * 0.03;
-    const py = view === 'home' ? pointer.y * 0.16 : view === 'projects' ? 0 : pointer.y * 0.02;
+    const parallax = !reducedMotion && view !== 'projects';
+    const px = parallax ? pointer.x * (view === 'home' ? 0.28 : 0.03) : 0;
+    const py = parallax ? pointer.y * (view === 'home' ? 0.16 : 0.02) : 0;
 
     desiredPos.current.set(
       preset.position[0] + px,
@@ -155,13 +160,20 @@ export function CameraRig({ view, selectedAchievementId }: CameraRigProps) {
       preset.target[2],
     );
 
-    const smoothTime = view === 'home' ? 0.34 : 0.28;
-    easing.damp3(camera.position, desiredPos.current, smoothTime, dt);
-    easing.damp3(currentLookAt.current, desiredTarget.current, smoothTime, dt);
+    if (reducedMotion) {
+      camera.position.copy(desiredPos.current);
+      currentLookAt.current.copy(desiredTarget.current);
+    } else {
+      const smoothTime = view === 'home' ? 0.34 : 0.28;
+      easing.damp3(camera.position, desiredPos.current, smoothTime, dt);
+      easing.damp3(currentLookAt.current, desiredTarget.current, smoothTime, dt);
+    }
 
     if (camera instanceof THREE.PerspectiveCamera) {
-      easing.damp(camera, 'fov', preset.fov, 0.3, dt);
-      camera.updateProjectionMatrix();
+      const previousFov = camera.fov;
+      if (reducedMotion) camera.fov = preset.fov;
+      else easing.damp(camera, 'fov', preset.fov, 0.3, dt);
+      if (camera.fov !== previousFov) camera.updateProjectionMatrix();
     }
 
     camera.lookAt(currentLookAt.current);

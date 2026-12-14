@@ -11,6 +11,7 @@ import { createPlaqueTexture } from './textures';
 interface TrophyShelf3DProps {
   view: CameraView;
   selectedAchievementId: AchievementItem['id'] | null;
+  reducedMotion: boolean;
   onOpenAchievements: () => void;
   onSelectAchievement: (id: AchievementItem['id']) => void;
 }
@@ -21,6 +22,7 @@ interface SingleTrophyProps {
   isShelfView: boolean;
   isSelected: boolean;
   shelfHovered: boolean;
+  reducedMotion: boolean;
   onClick: () => void;
   onHoverChange: (hovered: boolean) => void;
 }
@@ -61,6 +63,7 @@ function SingleTrophy({
   isShelfView,
   isSelected,
   shelfHovered,
+  reducedMotion,
   onClick,
   onHoverChange,
 }: SingleTrophyProps) {
@@ -177,6 +180,20 @@ function SingleTrophy({
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
+
+    if (reducedMotion) {
+      bouncePulseRef.current = 0;
+      if (groupRef.current) {
+        groupRef.current.position.y = position[1];
+        groupRef.current.scale.setScalar(isShelfView && isSelected ? 1.1 : 1);
+      }
+      if (glowRingRef.current) {
+        const mat = glowRingRef.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = isShelfView && (hovered || isSelected) ? 0.72 : 0;
+        glowRingRef.current.scale.set(1, 1, 1);
+      }
+      return;
+    }
 
     if (bouncePulseRef.current > 0) {
       bouncePulseRef.current = Math.max(0, bouncePulseRef.current - dt * 3.2);
@@ -434,6 +451,7 @@ function SingleTrophy({
 export function TrophyShelf3D({
   view,
   selectedAchievementId,
+  reducedMotion,
   onOpenAchievements,
   onSelectAchievement,
 }: TrophyShelf3DProps) {
@@ -498,6 +516,7 @@ export function TrophyShelf3D({
           isShelfView={isShelfView}
           isSelected={selectedAchievementId === item.id}
           shelfHovered={shelfHovered && isHome}
+          reducedMotion={reducedMotion}
           onHoverChange={(h) => {
             if (isHome) setShelfHovered(h);
           }}

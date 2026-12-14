@@ -16,9 +16,16 @@ export default defineConfig({
     target: 'es2020',
     rollupOptions: {
       output: {
-        manualChunks: {
-          three: ['three'],
-          r3f: ['@react-three/fiber', '@react-three/drei', 'maath'],
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (id.includes('/node_modules/three/')) return 'three';
+          if (
+            ['@react-three/fiber', '@react-three/drei', 'maath'].some((dependency) =>
+              id.includes(`/node_modules/${dependency}/`),
+            )
+          ) {
+            return 'r3f';
+          }
         },
       },
     },
