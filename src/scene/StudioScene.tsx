@@ -16,6 +16,7 @@ interface StudioSceneProps {
   pageTurnToken: number;
   pageTurnDirection: 'next' | 'prev';
   audioPlaying: boolean;
+  reducedMotion: boolean;
   onNavigate: (view: CameraView) => void;
   onSelectAchievement: (id: AchievementItem['id']) => void;
   onOpenLightbox: (state: LightboxState) => void;
@@ -29,6 +30,7 @@ export function StudioScene({
   pageTurnToken,
   pageTurnDirection,
   audioPlaying,
+  reducedMotion,
   onNavigate,
   onSelectAchievement,
   onOpenLightbox,
@@ -107,6 +109,7 @@ export function StudioScene({
         <RoomEnvironment
           view={view}
           audioPlaying={audioPlaying}
+          reducedMotion={reducedMotion}
           onToggleAudio={onToggleAudio}
         />
         <ProjectJournal3D
@@ -114,28 +117,32 @@ export function StudioScene({
           projectIndex={projectIndex}
           pageTurnToken={pageTurnToken}
           pageTurnDirection={pageTurnDirection}
+          reducedMotion={reducedMotion}
           onOpenProjects={() => onNavigate('projects')}
           onOpenLightbox={onOpenLightbox}
         />
         <TrophyShelf3D
           view={view}
           selectedAchievementId={selectedAchievementId}
+          reducedMotion={reducedMotion}
           onOpenAchievements={() => onNavigate('achievements')}
           onSelectAchievement={onSelectAchievement}
         />
         <Corkboard3D view={view} onOpenAbout={() => onNavigate('about')} />
 
         {/* Subtle golden sunlit dust motes drifting near window & trophy shelf */}
-        <Sparkles
-          position={[2.0, 2.1, 0.9]}
-          scale={[2.4, 2.2, 2.2]}
-          count={26}
-          size={1.8}
-          speed={0.22}
-          opacity={0.42}
-          color="#ffe7a8"
-        />
-        {view === 'achievements' && (
+        {!reducedMotion && (
+          <Sparkles
+            position={[2.0, 2.1, 0.9]}
+            scale={[2.4, 2.2, 2.2]}
+            count={26}
+            size={1.8}
+            speed={0.22}
+            opacity={0.42}
+            color="#ffe7a8"
+          />
+        )}
+        {!reducedMotion && view === 'achievements' && (
           <Sparkles
             position={[-0.48, 2.7, -2.6]}
             scale={[2.8, 0.9, 0.6]}
@@ -148,7 +155,11 @@ export function StudioScene({
         )}
       </Suspense>
 
-      <CameraRig view={view} selectedAchievementId={selectedAchievementId} />
+      <CameraRig
+        view={view}
+        selectedAchievementId={selectedAchievementId}
+        reducedMotion={reducedMotion}
+      />
     </Canvas>
   );
 }

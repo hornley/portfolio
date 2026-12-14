@@ -15,12 +15,14 @@ import type { CameraView } from '../types/portfolio';
 interface RoomEnvironmentProps {
   view: CameraView;
   audioPlaying: boolean;
+  reducedMotion: boolean;
   onToggleAudio: () => void;
 }
 
 export function RoomEnvironment({
   view,
   audioPlaying,
+  reducedMotion,
   onToggleAudio,
 }: RoomEnvironmentProps) {
   const [hoverSetup, setHoverSetup] = useState(false);
@@ -75,6 +77,7 @@ export function RoomEnvironment({
   }, []);
 
   useFrame(({ clock }) => {
+    if (reducedMotion) return;
     const t = clock.getElapsedTime();
     if (steamRef.current) {
       steamRef.current.children.forEach((child, idx) => {
@@ -484,7 +487,7 @@ export function RoomEnvironment({
             <meshStandardMaterial color="#f5e9d4" roughness={0.45} />
           </mesh>
           {/* Gentle animated steam */}
-          <group ref={steamRef} position={[0, 0.18, 0]}>
+          <group ref={steamRef} position={[0, 0.18, 0]} visible={!reducedMotion}>
             {[0, 1, 2].map((i) => (
               <mesh key={i}>
                 <sphereGeometry args={[0.025, 8, 8]} />

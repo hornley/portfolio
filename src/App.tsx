@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { lofiAudio } from './audio/lofiSynth';
 import { CorkboardOverlay } from './components/CorkboardOverlay';
@@ -8,8 +8,12 @@ import { ProjectDeskControls } from './components/ProjectDeskControls';
 import { TopNav } from './components/TopNav';
 import { TrophyModalOverlay } from './components/TrophyModalOverlay';
 import { ACHIEVEMENTS, PROJECTS } from './data/portfolio';
-import { StudioScene } from './scene/StudioScene';
+import { useReducedMotion } from './hooks/useReducedMotion';
 import type { AchievementItem, CameraView, LightboxState } from './types/portfolio';
+
+const StudioScene = lazy(() =>
+  import('./scene/StudioScene').then((module) => ({ default: module.StudioScene })),
+);
 
 function detectWebGL(): boolean {
   try {
@@ -36,11 +40,12 @@ export function App() {
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioVolume, setAudioVolume] = useState(() => lofiAudio.getVolume());
   const [webglAvailable] = useState(() => detectWebGL());
-  const [mode2D, setMode2D] = useState(() => !detectWebGL() || window.innerWidth < 768);
+  const [mode2D, setMode2D] = useState(() => !webglAvailable || window.innerWidth < 768);
+  const reducedMotion = useReducedMotion();
 
   // Gracefully sync overlays with the 3D camera swoop (never unmount corkboard when toggling About <-> Contact!)
   useEffect(() => {
-    if (view === 'home' || mode2D) {
+    if (view === 'home' || mode2D || reducedMotion) {
       setOverlayReadyView(view);
       return;
     }
@@ -56,7 +61,7 @@ export function App() {
       setOverlayReadyView(view);
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [view, mode2D, overlayReadyView]);
+  }, [view, mode2D, overlayReadyView, reducedMotion]);
 
   const handleNavigate = useCallback((nextView: CameraView) => {
     setView(nextView);
@@ -218,18 +223,23 @@ export function App() {
       {!mode2D && webglAvailable ? (
         <>
           <div className="studio-viewport">
-            <StudioScene
-              view={view}
-              projectIndex={projectIndex}
-              selectedAchievementId={selectedAchievementId}
-              pageTurnToken={pageTurnToken}
-              pageTurnDirection={pageTurnDirection}
-              audioPlaying={audioPlaying}
-              onNavigate={handleNavigate}
-              onSelectAchievement={(id) => setSelectedAchievementId(id)}
-              onOpenLightbox={setLightbox}
-              onToggleAudio={handleToggleAudio}
-            />
+            <Suspense
+              fallback={<div className="studio-loading" role="status">Loading studio…</div>}
+            >
+              <StudioScene
+                view={view}
+                projectIndex={projectIndex}
+                selectedAchievementId={selectedAchievementId}
+                pageTurnToken={pageTurnToken}
+                pageTurnDirection={pageTurnDirection}
+                audioPlaying={audioPlaying}
+                reducedMotion={reducedMotion}
+                onNavigate={handleNavigate}
+                onSelectAchievement={(id) => setSelectedAchievementId(id)}
+                onOpenLightbox={setLightbox}
+                onToggleAudio={handleToggleAudio}
+              />
+            </Suspense>
           </div>
 
           {/* Subtle Home exploration badge */}

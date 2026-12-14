@@ -96,6 +96,7 @@ export const PROJECTS: ProjectItem[] = [
     images: [
       {
         src: './projects/sulatbaybayin/sulatbaybayin_image.png',
+        previewSrc: './projects/sulatbaybayin/sulatbaybayin_preview.webp',
         alt: 'SulatBaybayin project preview',
         caption: 'Handwritten Baybayin detection & OCR pipeline',
       },

@@ -125,7 +125,11 @@ export function Mobile2DPortfolio({
                 })
               }
             >
-              <img src={project.images[0].src} alt={project.images[0].alt} />
+              <img
+                src={project.images[0].previewSrc ?? project.images[0].src}
+                alt={project.images[0].alt}
+                decoding="async"
+              />
               <span><Maximize2 size={13} /> Zoom</span>
             </button>
 

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PROJECTS } from '../data/portfolio';
 import type { CameraView, LightboxState } from '../types/portfolio';
 import { createProjectSpreadTextures } from './bookPageRenderer';
+import { createProjectSpreadCache } from './projectSpreadCache';
 import { InkEdges } from './InkEdges';
 import { RoomTag } from './RoomTag';
 
@@ -13,6 +14,7 @@ interface ProjectJournal3DProps {
   projectIndex: number;
   pageTurnToken: number;
   pageTurnDirection: 'next' | 'prev';
+  reducedMotion: boolean;
   onOpenProjects: () => void;
   onOpenLightbox: (state: LightboxState) => void;
 }
@@ -51,6 +53,7 @@ export function ProjectJournal3D({
   projectIndex,
   pageTurnToken,
   pageTurnDirection,
+  reducedMotion,
   onOpenProjects,
   onOpenLightbox,
 }: ProjectJournal3DProps) {
@@ -81,17 +84,26 @@ export function ProjectJournal3D({
   const isProjects = view === 'projects';
   const isHome = view === 'home';
 
-  // Build crisp 1024x1280 CanvasTextures for all 9 projects once
   const spreads = useMemo(() => {
     const aniso = Math.min(16, gl.capabilities.getMaxAnisotropy());
-    return PROJECTS.map((proj, idx) => createProjectSpreadTextures(proj, idx, aniso));
+    return createProjectSpreadCache((index) =>
+      createProjectSpreadTextures(PROJECTS[index], index, aniso),
+    );
   }, [gl]);
 
-  useEffect(() => {
-    return () => {
-      spreads.forEach((s) => s.dispose());
-    };
-  }, [spreads]);
+  const retainActiveSpreads = useCallback(() => {
+    const anim = animRef.current;
+    const center = anim.active ? anim.toIndex : settledIndexRef.current;
+    const keep = [center];
+    if (anim.active) keep.push(anim.fromIndex);
+    if (isProjects) {
+      keep.push(
+        (center - 1 + PROJECTS.length) % PROJECTS.length,
+        (center + 1) % PROJECTS.length,
+      );
+    }
+    spreads.retain(keep);
+  }, [spreads, isProjects]);
 
   // Subdivided geometries for the curved 3D turning sheet (front & UV-mirrored back)
   const { flipFrontGeo, flipBackGeo, baseUVs } = useMemo(() => {
@@ -173,30 +185,49 @@ export function ProjectJournal3D({
 
   // Initialize static spread textures on mount
   useEffect(() => {
-    const initial = spreads[projectIndex] ?? spreads[0];
+    const initial = spreads.get(settledIndexRef.current);
     applyTextureToMat(leftPageMatRef.current, initial.left);
     applyTextureToMat(rightPageMatRef.current, initial.right);
     applyTextureToMat(flipFrontMatRef.current, initial.right);
     applyTextureToMat(flipBackMatRef.current, initial.left);
-    settledIndexRef.current = projectIndex;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => spreads.dispose();
   }, [spreads]);
+
+  // Prefetch only the neighboring pages after the journal has opened.
+  useEffect(() => {
+    if (!isProjects) return;
+    const prefetch = () => {
+      spreads.get((projectIndex - 1 + PROJECTS.length) % PROJECTS.length);
+      spreads.get((projectIndex + 1) % PROJECTS.length);
+      retainActiveSpreads();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(prefetch, { timeout: 1000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(prefetch, 200);
+    return () => window.clearTimeout(id);
+  }, [isProjects, projectIndex, spreads, retainActiveSpreads]);
 
   // Atomically start a physical 3D page flip whenever projectIndex / token changes
   useEffect(() => {
-    if (pageTurnToken === lastTokenRef.current) {
-      // Direct jump without turn animation (e.g., jumping from Trophy modal into Journal)
-      if (!animRef.current.active && projectIndex !== settledIndexRef.current) {
-        const target = spreads[projectIndex] ?? spreads[0];
+    const newTurn = pageTurnToken !== lastTokenRef.current;
+    lastTokenRef.current = pageTurnToken;
+    if (!newTurn || !isProjects || reducedMotion) {
+      if (!animRef.current.active || !isProjects || reducedMotion) {
+        const target = spreads.get(projectIndex);
         applyTextureToMat(leftPageMatRef.current, target.left);
         applyTextureToMat(rightPageMatRef.current, target.right);
+        applyTextureToMat(flipFrontMatRef.current, target.right);
+        applyTextureToMat(flipBackMatRef.current, target.left);
         settledIndexRef.current = projectIndex;
+        animRef.current.active = false;
         if (flipGroupRef.current) flipGroupRef.current.visible = false;
+        retainActiveSpreads();
       }
       return;
     }
 
-    lastTokenRef.current = pageTurnToken;
     const fromIdx = animRef.current.active
       ? animRef.current.toIndex
       : settledIndexRef.current;
@@ -204,18 +235,8 @@ export function ProjectJournal3D({
 
     if (fromIdx === toIdx) return;
 
-    const fromSpread = spreads[fromIdx] ?? spreads[0];
-    const toSpread = spreads[toIdx] ?? spreads[0];
-
-    // If book is not currently open in projects view, swap immediately without animating
-    if (!isProjects) {
-      applyTextureToMat(leftPageMatRef.current, toSpread.left);
-      applyTextureToMat(rightPageMatRef.current, toSpread.right);
-      settledIndexRef.current = toIdx;
-      animRef.current.active = false;
-      if (flipGroupRef.current) flipGroupRef.current.visible = false;
-      return;
-    }
+    const fromSpread = spreads.get(fromIdx);
+    const toSpread = spreads.get(toIdx);
 
     // 1. Set turning sheet textures & place geometry at progress=0 BEFORE revealing new underlying page
     if (pageTurnDirection === 'next') {
@@ -243,7 +264,8 @@ export function ProjectJournal3D({
       fromIndex: fromIdx,
       toIndex: toIdx,
     };
-  }, [projectIndex, pageTurnToken, pageTurnDirection, isProjects, spreads, updateFlipGeometry]);
+    retainActiveSpreads();
+  }, [projectIndex, pageTurnToken, pageTurnDirection, isProjects, reducedMotion, spreads, updateFlipGeometry, retainActiveSpreads]);
 
   // Reset hover cursor when leaving projects view
   useEffect(() => {
@@ -263,20 +285,27 @@ export function ProjectJournal3D({
       const targetRotY = isProjects ? 0 : 0.22;
       const targetScale = isProjects ? 1.0 : hovered && isHome ? 0.92 : 0.86;
 
-      easing.damp3(rootRef.current.position, [targetX, targetY, targetZ], 0.22, dt);
-      easing.damp(rootRef.current.rotation, 'y', targetRotY, 0.22, dt);
-      easing.damp3(
-        rootRef.current.scale,
-        [targetScale, targetScale, targetScale],
-        0.22,
-        dt,
-      );
+      if (reducedMotion) {
+        rootRef.current.position.set(targetX, targetY, targetZ);
+        rootRef.current.rotation.y = targetRotY;
+        rootRef.current.scale.setScalar(targetScale);
+      } else {
+        easing.damp3(rootRef.current.position, [targetX, targetY, targetZ], 0.22, dt);
+        easing.damp(rootRef.current.rotation, 'y', targetRotY, 0.22, dt);
+        easing.damp3(
+          rootRef.current.scale,
+          [targetScale, targetScale, targetScale],
+          0.22,
+          dt,
+        );
+      }
     }
 
     // Open leather cover smoothly to a flat 180-degree spread on the desk
     if (coverPivotRef.current) {
       const targetCoverAngle = isProjects ? Math.PI : 0.05;
-      easing.damp(coverPivotRef.current.rotation, 'z', targetCoverAngle, 0.22, dt);
+      if (reducedMotion) coverPivotRef.current.rotation.z = targetCoverAngle;
+      else easing.damp(coverPivotRef.current.rotation, 'z', targetCoverAngle, 0.22, dt);
     }
 
     // Animate curved 3D paper sheet across the spine with atomic landing handoff
@@ -289,13 +318,16 @@ export function ProjectJournal3D({
       if (anim.progress >= 1) {
         anim.active = false;
         const landed = anim.toIndex;
-        const landedSpread = spreads[landed] ?? spreads[0];
+        const landedSpread = spreads.get(landed);
         settledIndexRef.current = landed;
 
         // Atomically commit BOTH static pages BEFORE hiding the turning sheet in the same WebGL frame!
         applyTextureToMat(leftPageMatRef.current, landedSpread.left);
         applyTextureToMat(rightPageMatRef.current, landedSpread.right);
+        applyTextureToMat(flipFrontMatRef.current, landedSpread.right);
+        applyTextureToMat(flipBackMatRef.current, landedSpread.left);
         flipGroupRef.current.visible = false;
+        retainActiveSpreads();
       }
     }
   });
@@ -386,9 +418,7 @@ export function ProjectJournal3D({
         <planeGeometry args={[PAGE_W - 0.008, PAGE_D - 0.008]} />
         <meshStandardMaterial
           ref={rightPageMatRef}
-          map={spreads[0].right}
           emissive="#fffaf0"
-          emissiveMap={spreads[0].right}
           emissiveIntensity={isProjects ? 0.34 : 0.08}
           roughness={0.95}
           metalness={0}
@@ -508,9 +538,7 @@ export function ProjectJournal3D({
           <planeGeometry args={[PAGE_W - 0.008, PAGE_D - 0.008]} />
           <meshStandardMaterial
             ref={leftPageMatRef}
-            map={spreads[0].left}
             emissive="#fffaf0"
-            emissiveMap={spreads[0].left}
             emissiveIntensity={isProjects ? 0.34 : 0.08}
             roughness={0.95}
             metalness={0}
@@ -552,9 +580,7 @@ export function ProjectJournal3D({
         <mesh geometry={flipFrontGeo} frustumCulled={false}>
           <meshStandardMaterial
             ref={flipFrontMatRef}
-            map={spreads[0].right}
             emissive="#fffaf0"
-            emissiveMap={spreads[0].right}
             emissiveIntensity={0.34}
             roughness={0.95}
             metalness={0}
@@ -564,9 +590,7 @@ export function ProjectJournal3D({
         <mesh geometry={flipBackGeo} frustumCulled={false}>
           <meshStandardMaterial
             ref={flipBackMatRef}
-            map={spreads[0].left}
             emissive="#fffaf0"
-            emissiveMap={spreads[0].left}
             emissiveIntensity={0.34}
             roughness={0.95}
             metalness={0}

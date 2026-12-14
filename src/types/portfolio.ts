@@ -2,6 +2,7 @@ export type CameraView = 'home' | 'projects' | 'achievements' | 'about' | 'conta
 
 export interface ProjectImage {
   src: string;
+  previewSrc?: string;
   alt: string;
   caption?: string;
 }

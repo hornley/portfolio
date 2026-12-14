@@ -481,6 +481,7 @@ export function createProjectSpreadTextures(
   let disposed = false;
   let primaryEl: HTMLImageElement | null = null;
   let companionEl: HTMLImageElement | null = null;
+  const imageRequests: HTMLImageElement[] = [];
 
   const redrawLeft = () => {
     if (disposed) return;
@@ -492,20 +493,24 @@ export function createProjectSpreadTextures(
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (disposed) return;
       primaryEl = img;
       redrawLeft();
     };
-    img.src = project.images[0].src;
+    imageRequests.push(img);
+    img.src = project.images[0].previewSrc ?? project.images[0].src;
   }
 
   if (project.images[1]) {
     const img2 = new Image();
     img2.crossOrigin = 'anonymous';
     img2.onload = () => {
+      if (disposed) return;
       companionEl = img2;
       redrawLeft();
     };
-    img2.src = project.images[1].src;
+    imageRequests.push(img2);
+    img2.src = project.images[1].previewSrc ?? project.images[1].src;
   }
 
   // Re-render once custom webfonts finish loading for crisp Fraunces / Kalam text
@@ -524,8 +529,16 @@ export function createProjectSpreadTextures(
     right: rightTex,
     dispose: () => {
       disposed = true;
+      for (const image of imageRequests) {
+        image.onload = null;
+        image.removeAttribute('src');
+      }
+      primaryEl = null;
+      companionEl = null;
       leftTex.dispose();
       rightTex.dispose();
+      leftCanvas.width = leftCanvas.height = 0;
+      rightCanvas.width = rightCanvas.height = 0;
     },
   };
 }
